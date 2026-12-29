@@ -4,7 +4,7 @@ Halaman untuk membuat persona bot WhatsApp dari post publik member di X, dibantu
 
 **Buka di sini: https://relrvn.github.io/persona-bot-relrvn/**
 
-Hasilnya satu file, `persona.md`, untuk dipakai di [bot-wa-ai](https://github.com/relrvn/bot-wa-ai).
+Hasilnya satu file, `persona.md`, untuk dipakai di [bot-wa-ai](https://github.com/relrvn/bot-wa-ai-relrvn).
 
 ## Cara pakai
 
