@@ -86,7 +86,7 @@ footer { margin-top: 24px; font-size: .875rem; }
             <button id="copyResult" type="button">Salin</button>
         </div>
         <p id="resultMessage" class="message good" role="status"></p>
-        <p class="message">Lalu ganti persona.md di folder <a href="https://github.com/relrvn/bot-wa-ai-relrvn" target="_blank" rel="noopener">bot-wa-ai</a>. Di Termux: <code>cp ~/storage/downloads/persona.md ~/bot/</code></p>
+        <p class="message">Lalu ganti persona.md di folder <a href="https://github.com/relrvn/bot-wa-ai-relrvn" target="_blank" rel="noopener">bot-wa-ai</a>. Di Termux: <code>cp "$(ls -t ~/storage/downloads/persona*.md | head -1)" ~/bot/persona.md</code></p>
     </section>
 
     <footer class="muted">

@@ -15,8 +15,10 @@ Hasilnya satu file, `persona.md`, untuk dipakai di [bot-wa-ai](https://github.co
 5. Klik **Unduh persona.md**, lalu ganti file `persona.md` di folder bot. Di Termux:
 
    ```sh
-   cp ~/storage/downloads/persona.md ~/bot/
+   cp "$(ls -t ~/storage/downloads/persona*.md | head -1)" ~/bot/persona.md
    ```
+
+   Perintah ini mengambil unduhan yang paling baru, jadi tetap benar walaupun namanya `persona (1).md`.
 
 ## Baca dulu
 
