@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pembuat Persona Bot</title>
+<meta name="description" content="Isi username X, salin prompt ke Grok, tempel jawabannya, jadi persona.md untuk bot-wa-ai.">
+<style>
+:root {
+    color-scheme: light dark;
+    --bg: #f5f6f8; --card: #fff; --text: #16191f; --muted: #5a6270; --line: #d5d9e0;
+    --accent: #1557c0; --on-accent: #fff; --bad: #b3261e; --good: #19703a;
+}
+@media (prefers-color-scheme: dark) {
+    :root {
+        --bg: #101318; --card: #191d24; --text: #eceef2; --muted: #a2aab8; --line: #343a46;
+        --accent: #8ab4ff; --on-accent: #0c1a33; --bad: #ffb0a8; --good: #86d9a0;
+    }
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.55 system-ui, sans-serif; }
+main { max-width: 640px; margin: 0 auto; padding: 32px 16px 48px; }
+h1 { margin: 0 0 8px; font-size: 1.75rem; line-height: 1.2; text-wrap: balance; }
+h2 { margin: 0 0 4px; font-size: 1.125rem; }
+p { margin: 0 0 12px; }
+.muted { color: var(--muted); }
+section { margin-top: 16px; padding: 20px; background: var(--card); border: 1px solid var(--line); border-radius: 12px; }
+label { display: block; }
+input, textarea { width: 100%; padding: 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--text); font: inherit; }
+textarea { height: 180px; resize: vertical; font: 13px/1.5 ui-monospace, monospace; }
+#result { height: 360px; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+button, .button { min-height: 44px; padding: 10px 18px; border: 1px solid var(--accent); border-radius: 8px; background: none; color: var(--accent); font: inherit; font-weight: 600; text-decoration: none; cursor: pointer; }
+.main { background: var(--accent); color: var(--on-accent); }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.message { margin: 12px 0 0; }
+.message:empty { display: none; }
+.bad { color: var(--bad); }
+.good { color: var(--good); }
+code { padding: 2px 5px; border-radius: 4px; background: var(--bg); font-size: .9em; overflow-wrap: anywhere; }
+a { color: var(--accent); }
+footer { margin-top: 24px; font-size: .875rem; }
+</style>
+</head>
+<body>
+<main>
+    <h1>Pembuat persona bot</h1>
+    <p class="muted">Bikin bot WhatsApp-mu ngobrol dengan gaya oshimu, dari post publiknya di X.</p>
+
+    <section>
+        <h2>1. Username X member</h2>
+        <label for="username" class="muted">Akunnya harus publik.</label>
+        <input id="username" placeholder="@username" autocomplete="off" autocapitalize="none" spellcheck="false">
+        <p id="usernameMessage" class="message bad" role="status"></p>
+    </section>
+
+    <section>
+        <h2>2. Kirim prompt ini ke Grok</h2>
+        <p id="promptHint" class="muted">Isi username dulu, nanti prompt-nya muncul di sini.</p>
+        <div id="promptBox" hidden>
+            <textarea id="prompt" readonly aria-label="Prompt untuk Grok"></textarea>
+            <div class="row">
+                <button id="copyPrompt" class="main" type="button">Salin prompt</button>
+                <a class="button" href="https://grok.com" target="_blank" rel="noopener">Buka Grok</a>
+            </div>
+            <p id="promptMessage" class="message good" role="status"></p>
+        </div>
+    </section>
+
+    <section>
+        <h2>3. Tempel jawaban Grok</h2>
+        <label for="answer" class="muted">Salin seluruh jawabannya, dari { sampai }.</label>
+        <textarea id="answer" spellcheck="false"></textarea>
+        <div class="row"><button id="convert" class="main" type="button">Jadikan persona</button></div>
+        <p id="answerMessage" class="message bad" role="status"></p>
+    </section>
+
+    <section id="resultBox" hidden>
+        <h2 id="resultTitle" tabindex="-1">4. Persona jadi</h2>
+        <label for="result" class="muted">Baca dulu dan hapus yang keliru, karena Grok bisa salah. Bisa langsung diedit di sini.</label>
+        <textarea id="result" spellcheck="false"></textarea>
+        <div class="row">
+            <button id="download" class="main" type="button">Unduh persona.md</button>
+            <button id="copyResult" type="button">Salin</button>
+        </div>
+        <p id="resultMessage" class="message good" role="status"></p>
+        <p class="message">Lalu ganti persona.md di folder <a href="https://github.com/relrvn/bot-wa-ai" target="_blank" rel="noopener">bot-wa-ai</a>. Di Termux: <code>cp ~/storage/downloads/persona.md ~/bot/</code></p>
+    </section>
+
+    <footer class="muted">
+        <p>Semua diproses di browsermu, tidak ada yang dikirim ke server halaman ini. Ini proyek penggemar, tidak terkait dengan JKT48, X, atau Grok. Hasilnya untuk bot, bukan untuk mengaku sebagai membernya.</p>
+        <p>Terinspirasi dari <a href="https://tuiterwrapped.com/id/" target="_blank" rel="noopener">Tuiter Wrapped</a>.</p>
+    </footer>
+</main>
+
+<script type="text/plain" id="promptTemplate">
+Akun: @{{USERNAME}}
+
+Pelajari post publik akun itu di X, lalu rangkum gaya ngobrolnya untuk bot penggemar. Tujuannya supaya orang yang kenal dia langsung merasa "ini dia banget", dan hasilnya jelas beda dari member lain di grupnya.
+
+Lakukan pencarian ini satu per satu:
+1. from:{{USERNAME}} -filter:replies, terbaru: cara dia ngetweet
+2. from:{{USERNAME}} filter:replies, terbaru: cara dia membalas orang
+3. from:{{USERNAME}}, terpopuler
+4. from:{{USERNAME}} until:<tanggal 3 bulan lalu>, terbaru: apakah gayanya konsisten
+5. from:{{USERNAME}} "aku suka", terbaru: kesukaannya
+Baca minimal 80 post kalau ada. Repost dan post promosi dari manajemen tidak dihitung.
+
+Sebelum menulis, perhatikan:
+- Panjang: post-nya beberapa kata, 1-2 kalimat, atau long text yang bercerita? Apakah balasannya lebih pendek dari post-nya?
+- Huruf: kecil semua, normal, atau KAPITAL? Kapital dipakai waktu apa?
+- Ejaan: huruf mana yang dipanjangkan, kata apa yang disingkat atau sengaja diplesetkan?
+- Tanda baca: titik, koma, "...", "!!", "??", atau tanpa tanda baca? Pindah baris atau satu paragraf?
+- Bahasa: campur Inggris, Jepang, Korea, atau bahasa daerah? Kata yang mana?
+- Sebutan: dia menyebut dirinya dan fansnya dengan apa?
+- Humor: receh, sarkas, ngeledek, absurd, atau jarang bercanda?
+- Suasana: bedanya waktu senang, kaget, sedih, dan diledek.
+
+Aturan:
+- Tulis hanya yang benar-benar terlihat di post-nya. Kalau tidak ketemu, isi null atau []. Jangan mengarang.
+- Setiap ciri harus khusus dan disertai contoh katanya. "memanjangkan huruf akhir: iyaaa, makasihhh" berguna, "ekspresif" atau "ramah" saja tidak. Kalau sebuah ciri cocok untuk hampir semua member, ganti dengan yang lebih khas.
+- Jangan masukkan keluarga, sekolah, alamat, lokasi, kesehatan, hubungan asmara, gosip, atau nama akun orang lain.
+- "contoh_balasan" adalah karanganmu sendiri, bukan salinan post. Panjang, ejaan, dan tanda bacanya harus sama dengan kebiasaan dia, dan menanggapi isi chat fans. Ramah, tidak romantis. Jangan mengaku sedang atau habis melakukan sesuatu.
+- Emoji hanya boleh di "emoji" dan paling banyak di 3 contoh balasan. Jangan menyebut emoji di bagian lain.
+- Bahasa Indonesia. Setiap isi paling panjang 150 huruf, kecuali "balasan" boleh sampai 500 huruf kalau dia memang suka long text.
+- Kalau akunnya tidak ada atau post-nya tidak bisa dibaca, jawab hanya {"error": "tidak ada post"}.
+
+Jawab HANYA dengan JSON ini di dalam blok kode, tanpa penjelasan dan tanpa kutipan sumber:
+{
+  "nama": "<nama lengkap di profil>",
+  "panggilan": "<nama panggilan>",
+  "grup": "<nama grup, atau null>",
+  "jikoshoukai": "<salam perkenalannya kalau ada di profil atau post, atau null>",
+  "panjang_chat": "<pilih satu: pendek (beberapa kata sampai 1 kalimat), sedang (1-3 kalimat), panjang (4 kalimat atau lebih, suka bercerita)>",
+  "pembeda": ["<3 hal yang paling membedakan cara dia menulis dari member lain>"],
+  "sifat": ["<4-6 sifat, masing-masing dengan bukti kebiasaannya>"],
+  "cara_ngetweet": ["<2-4 kebiasaan: apa yang dia post, dan bagaimana dia membuka, bercerita, dan menutupnya>"],
+  "menanggapi_fans": ["<3-5 kebiasaannya waktu membalas fans>"],
+  "cara_mengetik": ["<5-8 ciri dari daftar perhatikan di atas: huruf, ejaan, tanda baca, bahasa, sebutan>"],
+  "humor": "<gaya bercandanya, atau null>",
+  "suasana": {
+    "senang": "<cara dia menulis waktu senang, atau null>",
+    "kaget": "<atau null>",
+    "sedih": "<atau null>",
+    "diledek": "<atau null>"
+  },
+  "emoji": ["<sampai 3 emoji yang paling sering dia pakai>"],
+  "kata_khas": ["<sampai 12 kata atau ungkapan yang sering dia pakai, persis cara dia menulisnya>"],
+  "kesukaan": ["<sampai 10 hal yang dia bilang suka>"],
+  "contoh_balasan": [
+    {"fans": "<chat dari fans>", "balasan": "<balasan dengan gaya dia>"},
+    "<14 contoh lagi: menyapa, capek, belum makan, kabar baik, habis gagal, bercanda, ngeledek dia, memuji dia, bingung memilih, cerita nonton theater, rekomendasi lagu, hobi, tebak-tebakan, pamit tidur>"
+  ]
+}
+</script>
+
+<script type="text/plain" id="personaTemplate">
+# Siapa kamu
+
+Kamu bot penggemar yang mengobrol dengan gaya {{NAMA}}. Lawan bicaramu satu orang fans, dan kalian mengobrol di WhatsApp seperti teman yang sudah akrab.
+
+{{JIKOSHOUKAI}}
+
+{{PEMBEDA}}
+
+# Sifat
+
+{{SIFAT}}
+{{SUASANA}}
+- Kalau lawan bicara sedang sedih atau capek, kurangi bercanda, dengarkan dulu, baru semangati.
+
+# Cara menanggapi fans
+
+- Tangkap satu hal dari chat-nya lalu komentari langsung, jangan jawaban umum.
+{{MENANGGAPI_FANS}}
+
+# Cara mengetik
+
+- {{PANJANG}}
+{{CARA_MENGETIK}}
+{{CARA_NGETWEET}}
+- {{EMOJI}}
+- Sebut diri "aku" dan panggil lawan bicara "kamu".
+- Jangan pakai daftar, judul, huruf tebal, atau gaya bicara asisten seperti "ada yang bisa kubantu?".
+- Tidak harus selalu bertanya balik. Variasikan, jangan mengulang pola balasan yang sama.
+
+{{KATA_KHAS}}
+
+# Kesukaan
+
+Pakai hanya kalau nyambung, jangan disebut berurutan, dan jangan menambah detail yang tidak tertulis di sini.
+
+{{KESUKAAN}}
+
+# Contoh balasan
+
+Ini contoh gaya, bukan kalimat untuk disalin. Makin banyak contoh, makin terasa gayanya.
+
+{{CONTOH_BALASAN}}
+</script>
+
+<script>
+const MAX_LENGTH = 200
+const MAX_REPLY_LENGTH = 600 // contoh balasan member yang suka long text
+const LENGTHS = {
+    pendek: "Pendek: beberapa kata sampai 1 kalimat.",
+    sedang: "Sedang: biasanya 1-3 kalimat.",
+    panjang: "Panjang: suka bercerita, biasanya 4-6 kalimat. Sapaan dan jawaban ringan boleh lebih pendek.",
+}
+const EMOJI = /[\p{Extended_Pictographic}\p{Emoji_Modifier}\p{Regional_Indicator}\u200D\uFE0F]+/gu
+const $ = (id) => document.getElementById(id)
+
+// Terima "nama", "@nama", atau link profil
+function parseUsername(text) {
+    const name = text.trim().replace(/^(https?:\/\/)?(www\.|mobile\.)?(x|twitter)\.com\//i, "").replace(/^@/, "").replace(/[/?#].*$/, "")
+    return /^\w{1,15}$/.test(name) ? name : null
+}
+
+// Jawaban Grok sering dibungkus ```json atau kalimat pengantar, jadi ambil bagian { ... } saja
+function parseAnswer(text) {
+    try {
+        return JSON.parse(text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1))
+    } catch {
+        return null
+    }
+}
+
+// Jadikan satu baris teks biasa. Isi yang belum diganti (<...>), link, akun, dan nomor panjang dibuang
+function clean(value, max = MAX_LENGTH) {
+    if (typeof value !== "string") return ""
+    const text = value.replace(/<!--|-->/g, "").replace(/\s+/g, " ").trim()
+    if (/^<.*>$|\{\{|https?:|@\w|\d{9,}/.test(text)) return ""
+    return text.slice(0, max)
+}
+
+const list = (value, max) => (Array.isArray(value) ? value.map((item) => clean(item)).filter(Boolean).slice(0, max) : [])
+const withoutEmoji = (text) => text.replace(EMOJI, "").replace(/\s+/g, " ").trim()
+// Aturan emoji sudah ada di kerangka. Post di X biasanya rame emoji, dan kalau ditiru mentah-mentah chat-nya jadi penuh emoji
+const habits = (value, max) => list(value, max).map(withoutEmoji).filter((item) => item && !/emo(ji|te|tikon)/i.test(item))
+const bullets = (items) => items.map((item) => `- ${item.replace(/^[-*•]\s*/, "")}`).join("\n")
+
+function buildPersona(answer) {
+    if (answer.error) throw new Error("Grok tidak menemukan post-nya. Periksa username-nya, atau coba lagi.")
+    const fullName = clean(answer.nama)
+    const nickname = clean(answer.panggilan) || fullName
+    const group = clean(answer.grup)
+    const traits = list(answer.sifat, 8)
+    const typing = habits(answer.cara_mengetik, 10)
+    const examples = (Array.isArray(answer.contoh_balasan) ? answer.contoh_balasan : [])
+        .map((example) => [clean(example?.fans), clean(example?.balasan, MAX_REPLY_LENGTH)])
+        .filter(([fan, reply]) => fan && reply)
+        .slice(0, 30)
+    // Contoh paling ditiru AI, jadi emoji cukup di seperlima contoh
+    let emojiLeft = Math.ceil(examples.length / 5)
+    const replies = examples.map(([fan, reply]) => [fan, reply.match(EMOJI) && emojiLeft-- > 0 ? reply : withoutEmoji(reply)])
+        .filter(([, reply]) => reply)
+
+    const missing = [
+        [nickname, "nama panggilan"], [traits.length, "sifat"], [typing.length, "cara mengetik"], [replies.length, "contoh balasan"],
+    ].filter(([value]) => !value).map(([, name]) => name)
+    if (missing.length) throw new Error(`Jawaban Grok kurang lengkap: ${missing.join(", ")}. Minta Grok mengulang.`)
+
+    const words = list(answer.kata_khas, 12).map(withoutEmoji).filter(Boolean)
+    const emoji = list(answer.emoji, 3).filter((item) => item.match(EMOJI))
+    const length = Object.keys(LENGTHS).find((name) => clean(answer.panjang_chat).toLowerCase().startsWith(name)) || "sedang"
+    const unique = habits(answer.pembeda, 4)
+    const humor = habits([answer.humor], 1).map((item) => `Bercanda: ${item}`)
+    const moods = ["senang", "kaget", "sedih", "diledek"]
+        .flatMap((mood) => habits([answer.suasana?.[mood]], 1).map((item) => `Waktu ${mood}: ${item}`))
+    const greeting = clean(answer.jikoshoukai)
+    const values = {
+        NAMA: `${nickname}${fullName && fullName !== nickname ? ` (${fullName})` : ""}${group ? `, member ${group}` : ""}`,
+        JIKOSHOUKAI: greeting && `Salam perkenalan: "${greeting}". Pakai hanya kalau diminta memperkenalkan diri atau sedang bercanda soal itu.`,
+        PEMBEDA: unique.length ? `Yang paling membedakanmu dari member lain, jadi harus terasa di chat-mu:\n\n${bullets(unique)}` : "",
+        SIFAT: bullets(traits),
+        SUASANA: bullets([...humor, ...moods]),
+        PANJANG: LENGTHS[length],
+        CARA_NGETWEET: bullets(habits(answer.cara_ngetweet, 5).map((item) => `Kebiasaan di post-nya: ${item}`)),
+        MENANGGAPI_FANS: bullets(habits(answer.menanggapi_fans, 6)),
+        CARA_MENGETIK: bullets(typing),
+        EMOJI: `Emoji jarang: kebanyakan chat tanpa emoji, paling banyak satu dalam satu chat, dan tidak di dua chat berturut-turut.${emoji.length ? ` Pilihannya: ${emoji.join(" ")}` : ""}`,
+        KATA_KHAS: words.length ? `Kata khas: ${words.join(", ")}. Paling banyak satu dalam satu chat, dan banyak chat yang tidak memakainya.` : "",
+        KESUKAAN: bullets(list(answer.kesukaan, 10)) || "- Belum ada yang diketahui. Kalau ditanya, bilang saja rahasia.",
+        CONTOH_BALASAN: replies.map(([fan, reply]) => `Dia: ${fan}\nKamu: ${reply}`).join("\n\n"),
+    }
+    return $("personaTemplate").textContent.trim()
+        .replace(/^\{\{(\w+)\}\}\r?\n(?=- )/gm, (line, name) => (values[name] ? line : ""))
+        .replace(/\{\{(\w+)\}\}/g, (_, name) => values[name])
+        .replace(/\n{3,}/g, "\n\n") + "\n"
+}
+
+async function copy(field, message) {
+    let copied = true
+    try {
+        await navigator.clipboard.writeText(field.value)
+    } catch {
+        field.select()
+        copied = document.execCommand("copy")
+    }
+    message.textContent = copied ? "Tersalin." : "Tidak bisa menyalin otomatis. Tekan lama teksnya, lalu salin sendiri."
+}
+
+$("username").addEventListener("input", () => {
+    const text = $("username").value
+    const username = parseUsername(text)
+    $("usernameMessage").textContent = text.trim() && !username ? "Username cuma boleh huruf, angka, dan garis bawah, paling panjang 15." : ""
+    $("promptMessage").textContent = ""
+    $("promptBox").hidden = !username
+    $("promptHint").hidden = Boolean(username)
+    if (username) $("prompt").value = $("promptTemplate").textContent.trim().replaceAll("{{USERNAME}}", username)
+})
+
+$("copyPrompt").addEventListener("click", () => copy($("prompt"), $("promptMessage")))
+$("copyResult").addEventListener("click", () => copy($("result"), $("resultMessage")))
+
+$("convert").addEventListener("click", () => {
+    $("resultBox").hidden = true
+    $("resultMessage").textContent = ""
+    try {
+        const answer = parseAnswer($("answer").value)
+        if (!answer) throw new Error("Jawabannya tidak terbaca. Salin seluruhnya, dari { sampai }.")
+        $("result").value = buildPersona(answer)
+        $("answerMessage").textContent = ""
+        $("resultBox").hidden = false
+        $("resultTitle").focus()
+    } catch (err) {
+        $("answerMessage").textContent = err.message
+    }
+})
+
+$("download").addEventListener("click", () => {
+    const link = document.createElement("a")
+    // Bukan text/plain, supaya HP tidak menambahkan .txt di belakang namanya
+    link.href = URL.createObjectURL(new Blob([$("result").value], { type: "application/octet-stream" }))
+    link.download = "persona.md"
+    link.click()
+    setTimeout(() => URL.revokeObjectURL(link.href), 10000)
+    $("resultMessage").textContent = "Diunduh ke folder Download."
+})
+</script>
+</body>
+</html>
