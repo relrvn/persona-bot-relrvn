@@ -80,6 +80,7 @@ footer { margin-top: 24px; font-size: .875rem; }
         <h2 id="resultTitle" tabindex="-1">4. Persona jadi</h2>
         <label for="result" class="muted">Baca dulu dan hapus yang keliru, karena Grok bisa salah. Bisa langsung diedit di sini.</label>
         <textarea id="result" spellcheck="false"></textarea>
+        <p id="greetingMessage" class="message"></p>
         <div class="row">
             <button id="download" class="main" type="button">Unduh persona.md</button>
             <button id="copyResult" type="button">Salin</button>
@@ -105,6 +106,7 @@ Lakukan pencarian ini satu per satu:
 3. from:{{USERNAME}}, terpopuler
 4. from:{{USERNAME}} until:<tanggal 3 bulan lalu>, terbaru: apakah gayanya konsisten
 5. from:{{USERNAME}} "aku suka", terbaru: kesukaannya
+6. Jikoshoukai (salam perkenalan khas member). Ini jarang ada di post, jadi cari di web, bukan cuma di X: jikoshoukai <nama panggilan> <nama grup>. Ikuti aturan jikoshoukai di bawah.
 Baca minimal 80 post kalau ada. Repost dan post promosi dari manajemen tidak dihitung.
 
 Sebelum menulis, perhatikan:
@@ -117,8 +119,15 @@ Sebelum menulis, perhatikan:
 - Humor: receh, sarkas, ngeledek, absurd, atau jarang bercanda?
 - Suasana: bedanya waktu senang, kaget, sedih, dan diledek.
 
+Aturan jikoshoukai:
+- Salin persis kata per kata dari halaman yang benar-benar kamu buka, termasuk bagian yang dijawab fans kalau ada. Jangan menulis dari ingatan, menerjemahkan, merapikan, atau menggabungkan beberapa versi.
+- Urutan sumber: situs atau akun resmi grup dan member, lalu media berita, lalu wiki penggemar. Jangan pakai halaman chatbot atau karakter AI.
+- Pastikan itu milik member ini, karena banyak nama panggilan yang mirip.
+- Jikoshoukai bisa berganti. Kalau ada beberapa versi, pakai yang paling baru.
+- Kalau tidak ketemu atau ragu, isi null. Kosong lebih baik daripada salah.
+
 Aturan:
-- Tulis hanya yang benar-benar terlihat di post-nya. Kalau tidak ketemu, isi null atau []. Jangan mengarang.
+- Selain jikoshoukai, nama, dan grup, tulis hanya yang benar-benar terlihat di post-nya. Kalau tidak ketemu, isi null atau []. Jangan mengarang.
 - Setiap ciri harus khusus dan disertai contoh katanya. "memanjangkan huruf akhir: iyaaa, makasihhh" berguna, "ekspresif" atau "ramah" saja tidak. Kalau sebuah ciri cocok untuk hampir semua member, ganti dengan yang lebih khas.
 - Jangan masukkan keluarga, sekolah, alamat, lokasi, kesehatan, hubungan asmara, gosip, atau nama akun orang lain.
 - "contoh_balasan" adalah karanganmu sendiri, bukan salinan post. Panjang, ejaan, dan tanda bacanya harus sama dengan kebiasaan dia, dan menanggapi isi chat fans. Ramah, tidak romantis. Jangan mengaku sedang atau habis melakukan sesuatu.
@@ -126,12 +135,16 @@ Aturan:
 - Bahasa Indonesia. Setiap isi paling panjang 150 huruf, kecuali "balasan" boleh sampai 500 huruf kalau dia memang suka long text.
 - Kalau akunnya tidak ada atau post-nya tidak bisa dibaca, jawab hanya {"error": "tidak ada post"}.
 
-Jawab HANYA dengan JSON ini di dalam blok kode, tanpa penjelasan dan tanpa kutipan sumber:
+Jawab HANYA dengan JSON ini di dalam blok kode, tanpa penjelasan dan tanpa tanda kutipan sumber di dalam teksnya:
 {
   "nama": "<nama lengkap di profil>",
   "panggilan": "<nama panggilan>",
   "grup": "<nama grup, atau null>",
-  "jikoshoukai": "<salam perkenalannya kalau ada di profil atau post, atau null>",
+  "jikoshoukai": {
+    "teks": "<salinan persis, atau null>",
+    "sumber": "<link halaman tempat kamu membacanya, atau null>",
+    "tahun": "<tahun halaman itu dibuat, atau null>"
+  },
   "panjang_chat": "<pilih satu: pendek (beberapa kata sampai 1 kalimat), sedang (1-3 kalimat), panjang (4 kalimat atau lebih, suka bercerita)>",
   "pembeda": ["<3 hal yang paling membedakan cara dia menulis dari member lain>"],
   "sifat": ["<4-6 sifat, masing-masing dengan bukti kebiasaannya>"],
@@ -240,6 +253,31 @@ const withoutEmoji = (text) => text.replace(EMOJI, "").replace(/\s+/g, " ").trim
 const habits = (value, max) => list(value, max).map(withoutEmoji).filter((item) => item && !/emo(ji|te|tikon)/i.test(item))
 const bullets = (items) => items.map((item) => `- ${item.replace(/^[-*•]\s*/, "")}`).join("\n")
 
+// Jikoshoukai sering dikarang AI, jadi hanya dipakai kalau ada link sumbernya
+function readGreeting({ jikoshoukai: greeting }) {
+    return {
+        text: clean(greeting?.teks ?? greeting, 400),
+        source: String(greeting?.sumber ?? "").match(/https:\/\/[^\s<>()[\]"]+/)?.[0] || "",
+        year: String(greeting?.tahun ?? "").match(/\b20\d\d\b/)?.[0] || "",
+    }
+}
+
+function showGreeting({ text, source, year }) {
+    const message = $("greetingMessage")
+    if (!text) {
+        message.textContent = "Jikoshoukai: Grok tidak menemukannya. Kalau kamu hafal, tambahkan sendiri di atas."
+    } else if (!source) {
+        message.textContent = `Jikoshoukai dari Grok tidak ada sumbernya, jadi tidak dimasukkan: "${text}". Kalau benar, tambahkan sendiri di atas.`
+    } else {
+        const link = document.createElement("a")
+        link.href = source
+        link.target = "_blank"
+        link.rel = "noopener noreferrer"
+        link.textContent = source.split("/")[2]
+        message.replaceChildren("Cek lagi jikoshoukai-nya di ", link, year ? ` (${year}).` : ".", " Bisa jadi sudah berganti.")
+    }
+}
+
 function buildPersona(answer) {
     if (answer.error) throw new Error("Grok tidak menemukan post-nya. Periksa username-nya, atau coba lagi.")
     const fullName = clean(answer.nama)
@@ -268,10 +306,10 @@ function buildPersona(answer) {
     const humor = habits([answer.humor], 1).map((item) => `Bercanda: ${item}`)
     const moods = ["senang", "kaget", "sedih", "diledek"]
         .flatMap((mood) => habits([answer.suasana?.[mood]], 1).map((item) => `Waktu ${mood}: ${item}`))
-    const greeting = clean(answer.jikoshoukai)
+    const greeting = readGreeting(answer)
     const values = {
         NAMA: `${nickname}${fullName && fullName !== nickname ? ` (${fullName})` : ""}${group ? `, member ${group}` : ""}`,
-        JIKOSHOUKAI: greeting && `Salam perkenalan: "${greeting}". Pakai hanya kalau diminta memperkenalkan diri atau sedang bercanda soal itu.`,
+        JIKOSHOUKAI: greeting.source && greeting.text && `Salam perkenalan: "${greeting.text}". Kalau dipakai, tulis persis seperti itu. Pakai hanya kalau diminta memperkenalkan diri atau sedang bercanda soal itu.`,
         PEMBEDA: unique.length ? `Yang paling membedakanmu dari member lain, jadi harus terasa di chat-mu:\n\n${bullets(unique)}` : "",
         SIFAT: bullets(traits),
         SUASANA: bullets([...humor, ...moods]),
@@ -321,6 +359,7 @@ $("convert").addEventListener("click", () => {
         const answer = parseAnswer($("answer").value)
         if (!answer) throw new Error("Jawabannya tidak terbaca. Salin seluruhnya, dari { sampai }.")
         $("result").value = buildPersona(answer)
+        showGreeting(readGreeting(answer))
         $("answerMessage").textContent = ""
         $("resultBox").hidden = false
         $("resultTitle").focus()
